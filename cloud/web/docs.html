@@ -4,43 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MilnCloudLog – Hjelp</title>
+<link rel="stylesheet" href="theme.css">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#111;color:#eee;font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;line-height:1.55}
-nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #222;margin-bottom:12px}
-.nav-brand{color:#ff7700;font-weight:700;font-size:1.1em;flex:1}
-.nav-link{background:none;border:1px solid #333;color:#888;border-radius:6px;padding:5px 14px;font-size:.85em;text-decoration:none;transition:all .15s}
-.nav-link:hover{border-color:#555;color:#ccc}
-.logout{font-size:.78em;color:#555;cursor:pointer;padding:2px 0}
-.logout:hover{color:#ff7700}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;line-height:1.55}
+nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line-soft);margin-bottom:12px}
+.nav-brand{color:var(--accent);font-weight:700;font-size:1.1em;flex:1}
+.nav-link{background:none;border:1px solid var(--line);color:var(--text-muted);border-radius:6px;padding:5px 14px;font-size:.85em;text-decoration:none;transition:all .15s}
+.nav-link:hover{border-color:var(--text-faint);color:var(--text-2)}
+.logout{font-size:.78em;color:var(--text-faint);cursor:pointer;padding:2px 0}
+.logout:hover{color:var(--accent)}
 .main{padding:0 14px 40px}
-.card{background:#222;border-radius:10px;padding:16px 18px;margin-bottom:12px}
+.card{background:var(--surface);border-radius:10px;padding:16px 18px;margin-bottom:12px}
 h1{font-size:1.4em;margin-bottom:4px}
-.lead{color:#aaa;font-size:.92em;margin-bottom:16px}
-h2{font-size:1.12em;color:#ff9933;margin:0 0 10px;scroll-margin-top:12px}
-h3{font-size:.98em;color:#fff;margin:16px 0 4px}
-p{margin:6px 0;color:#ddd;font-size:.92em}
-ul{margin:6px 0 6px 20px;font-size:.92em;color:#ddd}
+.lead{color:var(--text-2);font-size:.92em;margin-bottom:16px}
+h2{font-size:1.12em;color:var(--accent-soft);margin:0 0 10px;scroll-margin-top:12px}
+h3{font-size:.98em;color:var(--text-strong);margin:16px 0 4px}
+p{margin:6px 0;color:var(--text-2);font-size:.92em}
+ul{margin:6px 0 6px 20px;font-size:.92em;color:var(--text-2)}
 li{margin:3px 0}
-b{color:#fff}
+b{color:var(--text-strong)}
 .toc{list-style:none;margin:0;columns:2;font-size:.9em}
 .toc li{margin:4px 0}
-.toc a{color:#ff9933;text-decoration:none}
+.toc a{color:var(--accent-soft);text-decoration:none}
 .toc a:hover{text-decoration:underline}
-kbd{background:#2a2a2a;border:1px solid #3a3a3a;border-radius:4px;padding:1px 7px;font-family:inherit;font-size:.88em;color:#ff9933}
+kbd{background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-family:inherit;font-size:.88em;color:var(--accent-soft)}
 table{width:100%;border-collapse:collapse;font-size:.88em;margin:8px 0}
-th{text-align:left;padding:6px 8px;color:#888;font-weight:600;border-bottom:1px solid #333}
-td{padding:6px 8px;border-bottom:1px solid #1e1e1e;color:#ddd;vertical-align:top}
+th{text-align:left;padding:6px 8px;color:var(--text-muted);font-weight:600;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line-soft);color:var(--text-2);vertical-align:top}
 .st-badge{display:inline-block;border-radius:5px;padding:2px 9px;font-size:.82em;white-space:nowrap}
-.live-badge{background:#1a3010;color:#88cc44}
-.st-done{background:#13261a;color:#5fbf7a}
-.st-stopped{background:#2a2317;color:#caa45a}
-.st-estop{background:#2a1010;color:#ff6666}
-.st-disc{background:#241c10;color:#cc9944}
-.note{background:#1c2530;border-left:3px solid #4488cc;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:.9em;color:#cdd8e2}
-.back-top{color:#666;font-size:.82em;text-decoration:none}
-.back-top:hover{color:#ff7700}
-#msg{text-align:center;color:#555;padding:40px}
+.live-badge{background:var(--accent-tint);color:var(--accent-strong)}
+.st-done{background:var(--ok-bg);color:var(--ok)}
+.st-stopped{background:var(--warn-bg);color:var(--warn)}
+.st-estop{background:var(--err-bg);color:var(--err)}
+.st-disc{background:var(--surface-2);color:var(--text-muted)}
+.note{background:var(--info-bg);border-left:3px solid var(--info);border-radius:6px;padding:10px 12px;margin:10px 0;font-size:.9em;color:var(--text-2)}
+.back-top{color:var(--text-faint);font-size:.82em;text-decoration:none}
+.back-top:hover{color:var(--accent)}
+#msg{text-align:center;color:var(--text-faint);padding:40px}
 </style>
 </head>
 <body>
@@ -81,7 +82,7 @@ td{padding:6px 8px;border-bottom:1px solid #1e1e1e;color:#ddd;vertical-align:top
   </div>
 
   <div class="card">
-    <p style="color:#ff9933;font-weight:600;margin-bottom:4px">Del 1 – Daglig bruk</p>
+    <p style="color:var(--accent-soft);font-weight:600;margin-bottom:4px">Del 1 – Daglig bruk</p>
 
     <h2 id="start">Starte en brenning</h2>
     <p>Åpne MILN, velg program i nedtrekkslista og trykk <kbd>Start</kbd>. Ovnen begynner på første segment og følger programmet segment for segment til det er ferdig.</p>
@@ -129,7 +130,7 @@ td{padding:6px 8px;border-bottom:1px solid #1e1e1e;color:#ddd;vertical-align:top
   </div>
 
   <div class="card">
-    <p style="color:#ff9933;font-weight:600;margin-bottom:4px">Del 2 – Innstillinger (i MILN)</p>
+    <p style="color:var(--accent-soft);font-weight:600;margin-bottom:4px">Del 2 – Innstillinger (i MILN)</p>
 
     <h2 id="gain">Kalibrering – termoelement (TC gain)</h2>
     <p>Termoelementet kan lese litt for lavt ved høy temperatur. Gain er en korreksjonsfaktor som retter opp dette: <b>vist temperatur = målt temperatur × gain</b>.</p>
