@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Moen Kiln – Logg inn</title>
+<link rel="stylesheet" href="theme.css">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#111;color:#eee;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px}
-.card{background:#222;border-radius:12px;padding:32px 24px;max-width:360px;width:100%;text-align:center}
-h1{color:#ff7700;font-size:1.4em;margin-bottom:8px}
-p{color:#888;font-size:.9em;margin-bottom:24px}
-input{width:100%;padding:12px;border-radius:8px;border:none;background:#333;color:#eee;font-size:1em;margin-bottom:12px;text-align:center;outline:none}
-input:focus{box-shadow:0 0 0 2px #ff7700}
-button{width:100%;padding:13px;border:none;border-radius:8px;background:#ff7700;color:#fff;font-size:1em;font-weight:600;cursor:pointer;transition:filter .1s}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px}
+.card{background:var(--surface);border-radius:12px;padding:32px 24px;max-width:360px;width:100%;text-align:center}
+h1{color:var(--accent);font-size:1.4em;margin-bottom:8px}
+p{color:var(--text-muted);font-size:.9em;margin-bottom:24px}
+input{width:100%;padding:12px;border-radius:8px;border:none;background:var(--line);color:var(--text);font-size:1em;margin-bottom:12px;text-align:center;outline:none}
+input:focus{box-shadow:0 0 0 2px var(--accent)}
+button{width:100%;padding:13px;border:none;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:1em;font-weight:600;cursor:pointer;transition:filter .1s}
 button:active{filter:brightness(.8)}
 button:disabled{opacity:.4;cursor:not-allowed}
 .msg{margin-top:16px;font-size:.88em;min-height:1.4em}
-.ok{color:#55bb55}.err{color:#ff5555}
+.ok{color:var(--ok)}.err{color:var(--err)}
 .checking .card{visibility:hidden}
 </style>
 <script>
