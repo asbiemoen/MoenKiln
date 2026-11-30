@@ -1,4 +1,5 @@
 // Moen Kiln – Arduino Uno R4 WiFi
+// 2026-11-30  Web UI: tap a profile to see its steps and schedule graph (#111)
 // 2026-11-30  Firing report covers the whole firing from the 10 min full log (#110)
 // 2026-11-30  Email: one-time EEPROM migration to Resend defaults (#108)
 // 2026-11-30  Keep PID integral across up-ramp/hold segment changes (#106)
