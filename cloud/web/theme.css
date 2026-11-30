@@ -1,47 +1,51 @@
-/* MilnCloudLog colour tokens – "Celadon".
-   Deep slate surfaces with a celadon glaze accent; temperature data stays
-   warm (ember) so curves still read as heat. Distinct from the MILN
-   firmware UI on purpose (orange on black). Change the palette here only. */
+/* MilnCloudLog colour tokens – "Celadon", light.
+   Cool off-white surfaces with a deep celadon glaze accent; temperature data
+   stays warm (ember) so curves still read as heat. Distinct from the MILN
+   firmware UI on purpose (orange on black). Change the palette here only.
+   Every text/background pair below is >= 4.5:1 (WCAG AA). */
 :root{
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Surfaces */
-  --bg:            #0f1418;
-  --surface:       #172027;
-  --surface-2:     #1e2a32;
-  --surface-sunk:  #131b20;
-  --line:          #2a3842;
-  --line-soft:     #1f2a31;
+  --bg:            #f3f6f5;
+  --surface:       #ffffff;
+  --surface-2:     #eaf0ee;
+  --surface-sunk:  #f6f8f7;
+  --line:          #d3ddda;
+  --line-soft:     #e4ebe8;
 
   /* Text */
-  --text-strong:   #f7fafb;
-  --text:          #e6ecef;
-  --text-2:        #c3ced4;
-  --text-muted:    #93a3ad;
-  --text-faint:    #788a95;
+  --text-strong:   #0e1a17;
+  --text:          #1b2a27;
+  --text-2:        #33443f;
+  --text-muted:    #52625c;
+  --text-faint:    #5f6e68;
 
   /* Accent: celadon */
-  --accent:        #6fbfa8;
-  --accent-strong: #8fd3bf;
-  --accent-soft:   #a3d9c9;
-  --accent-tint:   rgba(111,191,168,.12);
-  --on-accent:     #0c1a16;
+  --accent:        #2b7562;
+  --accent-strong: #1f5c4c;
+  --accent-soft:   #2b7562;
+  --accent-tint:   #e8f1ee;
+  --on-accent:     #ffffff;
 
   /* Data */
-  --ember:         #f0a35e;
-  --ember-fill:    rgba(240,163,94,.10);
-  --setpoint:      #6fbfa8;
-  --grid:          #1f2a31;
-  --tick:          #788a95;
+  --ember:         #a8521a;
+  --ember-fill:    rgba(200,110,40,.10);
+  --setpoint:      #2b7562;
+  --grid:          #e4ebe8;
+  --tick:          #5f6e68;
 
   /* Status */
-  --ok:     #7ccf8a;  --ok-bg:   #15281d;
-  --warn:   #e8c15a;  --warn-bg: #2a2616;
-  --err:    #ef6f6c;  --err-bg:  #2c1517;
-  --info:   #7fb2e5;  --info-bg: #172636;
-  --hold:   #a3aaf2;  --hold-bg: #1c1f36;
-  --cool:   #6cc6db;  --cool-bg: #12262d;
+  --ok:     #22703a;  --ok-bg:   #e3f3e6;
+  --warn:   #7d5a05;  --warn-bg: #fbf1d6;
+  --err:    #b3261e;  --err-bg:  #fbe4e2;
+  --info:   #1f5f99;  --info-bg: #e4eef8;
+  --hold:   #4349a8;  --hold-bg: #e8e9fb;
+  --cool:   #12657a;  --cool-bg: #dff1f5;
 }
+
+/* White cards on an off-white page need a hairline to stand apart. */
+.card{box-shadow:0 0 0 1px var(--line-soft),0 1px 3px rgba(14,26,23,.06)}
 
 ::selection{background:var(--accent);color:var(--on-accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}

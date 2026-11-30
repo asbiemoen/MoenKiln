@@ -67,6 +67,9 @@ td{padding:5px 6px;border-bottom:1px solid var(--line-soft)}
 .raw-tbl-wrap table{min-width:unset;width:100%}
 .raw-tbl-wrap td{font-family:monospace;font-size:.8em;padding:3px 8px;border-bottom:1px solid var(--line-soft)}
 .raw-tbl-wrap td:last-child{color:var(--ember);text-align:right}
+.relay{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:middle}
+.relay-on{background:var(--err)}
+.relay-off{box-shadow:inset 0 0 0 1.5px var(--text-faint)}
 </style>
 </head>
 <body>
@@ -346,7 +349,7 @@ function renderFiring(id, data) {
       <td><b>${p.temp_c != null ? Number(p.temp_c).toFixed(1) : '--'}°C</b></td>
       <td style="color:var(--text-muted)">${p.setpoint_c != null ? Number(p.setpoint_c).toFixed(1) : '--'}°C</td>
       <td>${p.duty_pct ?? '--'}%</td>
-      <td>${p.relay ? '🔴' : '⚪'}</td>
+      <td><span class="relay ${p.relay ? 'relay-on' : 'relay-off'}" title="${p.relay ? 'På' : 'Av'}"></span></td>
       <td style="color:var(--text-faint);font-size:.9em">${p.segment || ''}</td>
     </tr>`;
   }).join('');
