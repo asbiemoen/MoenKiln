@@ -1,4 +1,5 @@
 // Moen Kiln – Arduino Uno R4 WiFi
+// 2026-11-30  Keep PID integral across up-ramp/hold segment changes (#106)
 // 2026-08-24  Allow custom profile segments down to 20 C (#99)
 // 2026-07-21  Add built-in profiles: Heating Hot + Drying Glaze (#94)
 // 2026-07-01  Add built-in profiles: Iris lustre + Heating (#90)
@@ -432,13 +433,17 @@ void startSegment() {
   segStartMs   = millis();
   stallRefMs   = 0;   // reset plateau/heating-fault windows for the new segment (#83)
   noHeatRefMs  = 0;
-  pidI = 0.0f; pidLastErr = 0.0f;  // clear integral so a saturated up-ramp doesn't
-                                   // fire elements into the following cool (#85)
+  // Clear the integral only when the new segment heads down, so a saturated
+  // up-ramp doesn't fire elements into the following cool (#85). Up-ramps and
+  // holds keep it: at high temperature the integral is what holds the kiln near
+  // 100 % duty, and clearing it collapsed output for minutes (#106).
+  bool headsDown = (seg.ratePerHour == 0) || (seg.targetTemp < segStartTemp);
+  if (headsDown) { pidI = 0.0f; pidOutput = 0; }
+  pidLastErr = 0.0f;   // setpoint restarts at currentTemp: error is ~0, no D kick
   setpoint = segStartTemp;
   Serial.print(F("Segment: ")); Serial.print(seg.name);
   Serial.print(F("  Target: ")); Serial.print(seg.targetTemp, 0); Serial.println(F("C"));
   kilnState = (seg.ratePerHour == 0) ? FREE_COOL : RAMPING;
-  pidOutput = 0;
 }
 
 // ── PID ───────────────────────────────────────────────────────────────────────
@@ -1335,7 +1340,7 @@ void startProfile(const Profile* p) {
   peakTemp = 0.0f; reportSent = false; manualRelay = false; matrixDone = false;
   testTimeoutMs = (strcmp(p->id, "configtest") == 0) ? firingStartMs + 4UL * 3600UL * 1000UL : 0;
   profile = p; segIdx = 0; estopFlag = false; estopAnnounced = false; kilnState = RAMPING;
-  pidI = 0; pidLastMs = millis();
+  pidI = 0; pidOutput = 0; pidLastMs = millis();
   // Vis første 4 tegn av profilnavn (f.eks. "GLAZ" / "BISQ")
   char word[5] = {0};
   for (int i = 0; i < 4 && p->name[i]; i++)
