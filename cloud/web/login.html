@@ -17,7 +17,12 @@ button:active{filter:brightness(.8)}
 button:disabled{opacity:.4;cursor:not-allowed}
 .msg{margin-top:16px;font-size:.88em;min-height:1.4em}
 .ok{color:#55bb55}.err{color:#ff5555}
+.checking .card{visibility:hidden}
 </style>
+<script>
+// Hide the form while a stored session is being checked, to avoid a flash.
+if (localStorage.getItem('miln_token')) document.documentElement.classList.add('checking');
+</script>
 </head>
 <body>
 <div class="card">
@@ -30,6 +35,18 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script>
 // Replace with your Azure Function App URL
 const API = 'https://miln-api.azurewebsites.net';
+
+// Already signed in: skip the form and go straight to the dashboard.
+(async () => {
+  const t = localStorage.getItem('miln_token');
+  if (!t) return;
+  try {
+    const r = await fetch(`${API}/api/auth/verify?token=${encodeURIComponent(t)}`);
+    if (r.ok) { location.replace('dashboard.html'); return; }
+    if (r.status === 401) localStorage.removeItem('miln_token');
+  } catch { /* network error: fall through to the form */ }
+  document.documentElement.classList.remove('checking');
+})();
 
 async function send() {
   const email = document.getElementById('email').value.trim();
