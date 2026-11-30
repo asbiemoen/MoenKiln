@@ -48,6 +48,18 @@ void loadEmailConfig(char* key, char* to, char* cc, char* frm) {
   if (!frm[0]) strncpy(frm, DEFAULT_EMAIL_FROM, 49);
 }
 
+// One-time migration (#108): the stored sender/API key predate the move to
+// Resend from kirkejakten.no and are rejected. Clear them once so the compiled
+// defaults from config_secrets.h apply; recipient and CC are kept. Values saved
+// later from the web UI are left alone (the version byte is then already set).
+void migrateEmailConfig() {
+  if (EEPROM.read(EEPROM_EMAIL_CFG_VER) == EMAIL_CFG_VER) return;
+  EEPROM.update(EEPROM_API_KEY,    0);
+  EEPROM.update(EEPROM_EMAIL_FROM, 0);
+  EEPROM.update(EEPROM_EMAIL_CFG_VER, EMAIL_CFG_VER);
+  Serial.println(F("Email: config migrated to compiled defaults (#108)"));
+}
+
 // ── URL-dekoder (for settings POST body) ──────────────────────────────────────
 static String urlDecode(const String& s) {
   String r = "";

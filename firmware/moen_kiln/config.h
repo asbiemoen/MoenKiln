@@ -114,7 +114,10 @@ struct Event { uint16_t sec; uint8_t type; uint16_t temp; };
 // Thermocouple gain calibration (runtime-configurable, #88)  0x47 = valid
 #define EEPROM_TCGAIN_FLAG      6354    // 1 byte : 0x47 = runtime gain stored
 #define EEPROM_TCGAIN_VAL       6355    // 4 bytes: float TC gain → ends at 6359
-// 6359 onwards: free  (8192 bytes total EEPROM)
+// Email config version (#108): 0x52 = migrated to Resend / kirkejakten.no
+#define EEPROM_EMAIL_CFG_VER    6359    // 1 byte
+#define EMAIL_CFG_VER           0x52
+// 6360 onwards: free  (8192 bytes total EEPROM)
 
 // Custom firing profiles (user-editable; default profiles are compile-time constants)  0x46 = valid
 #define MAX_CUSTOM_PROFILES    5

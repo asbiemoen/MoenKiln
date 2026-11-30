@@ -1,4 +1,5 @@
 // Moen Kiln – Arduino Uno R4 WiFi
+// 2026-11-30  Email: one-time EEPROM migration to Resend defaults (#108)
 // 2026-11-30  Keep PID integral across up-ramp/hold segment changes (#106)
 // 2026-08-24  Allow custom profile segments down to 20 C (#99)
 // 2026-07-21  Add built-in profiles: Heating Hot + Drying Glaze (#94)
@@ -164,6 +165,7 @@ void setup() {
   loadPersistentLog();
   loadCustomProfiles();
   loadTcGain();
+  migrateEmailConfig();
   setupWiFi();
   cloudLogInit();
 

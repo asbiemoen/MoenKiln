@@ -67,9 +67,11 @@ td{padding:5px 6px;border-bottom:1px solid var(--line-soft)}
 .raw-tbl-wrap table{min-width:unset;width:100%}
 .raw-tbl-wrap td{font-family:monospace;font-size:.8em;padding:3px 8px;border-bottom:1px solid var(--line-soft)}
 .raw-tbl-wrap td:last-child{color:var(--ember);text-align:right}
-.relay{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:middle}
-.relay-on{background:var(--err)}
-.relay-off{box-shadow:inset 0 0 0 1.5px var(--text-faint)}
+.duty{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.duty-bar{flex:0 0 52px;height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.duty-fill{display:block;height:100%;border-radius:4px;background:var(--ember)}
+.duty-num{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.duty-idle .duty-num{color:var(--text-faint)}
 </style>
 </head>
 <body>
@@ -242,6 +244,18 @@ async function loadFirings() {
   }).join('');
 }
 
+// Duty = share of each 30 s relay window the elements are on. Below the
+// firmware's minimum on-time (RELAY_MIN_ON_MS = 3 s, 10 %) the relay never
+// closes, so the bar shows empty and the number is greyed.
+const RELAY_MIN_DUTY = 10;
+function dutyCell(d) {
+  if (d == null) return '--';
+  const idle = d < RELAY_MIN_DUTY;
+  const w    = idle ? 0 : Math.min(100, Math.max(0, d));
+  const tip  = idle ? 'Under 10 %: releet slår ikke inn' : `Releet står på ${d} % av tiden`;
+  return `<span class="duty${idle ? ' duty-idle' : ''}" title="${tip}"><span class="duty-bar"><span class="duty-fill" style="width:${w}%"></span></span><span class="duty-num">${d} %</span></span>`;
+}
+
 // ── Firing detail ─────────────────────────────────────────────────────────────
 async function loadFiring(id) {
   if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
@@ -298,7 +312,7 @@ function renderFiring(id, data) {
     <div class="card" style="padding:10px 8px">
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Klokke</th><th>Tid</th><th>Temp</th><th>SP</th><th>Duty%</th><th>Relé</th><th>Segment</th></tr></thead>
+          <thead><tr><th>Klokke</th><th>Tid</th><th>Temp</th><th>SP</th><th title="Andel av tiden releet står på">Effekt</th><th>Segment</th></tr></thead>
           <tbody id="dtbody"></tbody>
         </table>
       </div>
@@ -348,8 +362,7 @@ function renderFiring(id, data) {
       <td style="color:var(--text-faint)">${clock}</td><td>${elapsed}</td>
       <td><b>${p.temp_c != null ? Number(p.temp_c).toFixed(1) : '--'}°C</b></td>
       <td style="color:var(--text-muted)">${p.setpoint_c != null ? Number(p.setpoint_c).toFixed(1) : '--'}°C</td>
-      <td>${p.duty_pct ?? '--'}%</td>
-      <td><span class="relay ${p.relay ? 'relay-on' : 'relay-off'}" title="${p.relay ? 'På' : 'Av'}"></span></td>
+      <td>${dutyCell(p.duty_pct)}</td>
       <td style="color:var(--text-faint);font-size:.9em">${p.segment || ''}</td>
     </tr>`;
   }).join('');
