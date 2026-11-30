@@ -57,6 +57,17 @@ details summary{cursor:pointer;color:#ff7700;font-size:.95em;touch-action:manipu
 .profbtn:active{filter:brightness(.75)}
 .profcopy{background:#333;color:#eee}
 .profdel{background:#5a1a1a;color:#ff6666}
+.profrow{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.profname::before{content:'\25B8  ';color:#666}
+.profrow.open .profname::before{content:'\25BE  ';color:#ff7700}
+.pv{background:#1a1a1a;border-radius:7px;padding:10px;margin:4px 0 8px}
+.pvt{width:100%;border-collapse:collapse;font-size:.74em;margin-top:8px;font-variant-numeric:tabular-nums}
+.pvt th{color:#777;font-weight:600;text-align:right;padding:3px 4px;border-bottom:1px solid #2a2a2a}
+.pvt td{text-align:right;padding:4px;border-bottom:1px solid #222;color:#ddd}
+.pvt th:first-child,.pvt td:first-child{text-align:left}
+.pvsum{font-size:.78em;color:#aaa;margin-top:8px}
+.pvsum b{color:#eee}
+.pvsel{width:100%;margin-top:8px;padding:8px;background:#333;color:#eee}
 textarea.valid{border:1.5px solid #2e7d32}
 textarea.invalid{border:1.5px solid #b71c1c}
 .trow{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -144,7 +155,8 @@ input:checked+.tsl:before{transform:translateX(16px);background:#fff}
 </div>
 <div class="card">
   <label>🎨 Firing profile</label>
-  <select id="pr"></select>
+  <select id="pr" onchange="selPreview()"></select>
+  <div id="prpv" style="margin-bottom:8px"></div>
   <div class="btns">
     <button class="go" id="btn-go" onclick="go()">🔥 Start</button>
     <button class="stop" id="btn-stop" onclick="stp()">🛑 Stop</button>
@@ -446,12 +458,114 @@ function renderProfileSelect(){
   });
   // Restore selection if still valid
   if(prev!==''&&prev<allProfiles.length) sel.value=prev;
+  selPreview();
+}
+
+// ── Profile preview (#111) ────────────────────────────────────────────────────
+// Planned schedule from 20 °C. Rate 0 = free cooling: its duration is unknown,
+// so it is drawn dashed at an assumed 150 °C/h and left out of the total.
+var FREE_COOL_ASSUMED=150, openPv=-1;
+function schedule(p){
+  var t=0,prog=0,cur=20,pts=[{t:0,v:20,free:false}],rows=[],hasFree=false;
+  p.segments.forEach(function(s){
+    var free=!(s.ratePerHour>0);
+    var ramp=Math.abs(s.targetTemp-cur)/(free?FREE_COOL_ASSUMED:s.ratePerHour)*3600;
+    var hold=(s.holdMin||0)*60;
+    t+=ramp; pts.push({t:t,v:s.targetTemp,free:free});
+    if(hold>0){t+=hold;pts.push({t:t,v:s.targetTemp,free:false});}
+    if(free) hasFree=true; else prog+=ramp+hold;
+    rows.push({s:s,free:free,dur:ramp+hold,end:hasFree?null:prog});
+    cur=s.targetTemp;
+  });
+  return {pts:pts,rows:rows,total:t,prog:prog,hasFree:hasFree,
+          peak:Math.max.apply(null,pts.map(function(q){return q.v;}))};
+}
+function drawSchedule(c,sc){
+  var w=c.offsetWidth||300,h=c.height,x=c.getContext('2d');
+  c.width=w;
+  var L=30,B=14,mx=Math.ceil((sc.peak+50)/100)*100;
+  var px=function(t){return L+t/sc.total*(w-L-4);};
+  var py=function(v){return (h-B)-v/mx*(h-B-6);};
+  x.clearRect(0,0,w,h);
+  x.font='10px sans-serif';x.lineWidth=1;x.setLineDash([]);
+  for(var v=0;v<=mx;v+=(mx>800?400:200)){
+    x.strokeStyle='#2a2a2a';x.beginPath();x.moveTo(L,py(v));x.lineTo(w,py(v));x.stroke();
+    x.fillStyle='#666';x.fillText(v,2,py(v)+3);
+  }
+  var hrs=sc.total/3600,step=hrs>12?4:hrs>6?2:1;
+  for(var hh=0;hh<=hrs;hh+=step){x.fillStyle='#666';x.fillText(hh+'h',px(hh*3600)-6,h-2);}
+  if(mx>573){
+    x.strokeStyle='#ff3333';x.setLineDash([3,6]);
+    x.beginPath();x.moveTo(L,py(573));x.lineTo(w,py(573));x.stroke();
+    x.fillStyle='#ff3333';x.fillText('573°C',w-36,py(573)-3);
+  }
+  x.lineWidth=2.5;
+  for(var i=1;i<sc.pts.length;i++){
+    var a=sc.pts[i-1],b=sc.pts[i];
+    x.strokeStyle=b.free?'#4499ff':'#ff7700';x.setLineDash(b.free?[5,5]:[]);
+    x.beginPath();x.moveTo(px(a.t),py(a.v));x.lineTo(px(b.t),py(b.v));x.stroke();
+  }
+  x.setLineDash([]);
+}
+function summary(sc,n){
+  return '≈ <b>'+fmt(sc.prog)+'</b>'+(sc.hasFree?' + free cooling':'')
+    +' · '+n+' steps · peak <b>'+sc.peak+' °C</b>';
+}
+function buildPreview(p,idx,compact){
+  var sc=schedule(p),d=document.createElement('div');
+  d.className='pv';
+  var c=document.createElement('canvas');c.height=compact?90:140;
+  d.appendChild(c);
+  var sm=document.createElement('div');sm.className='pvsum';sm.innerHTML=summary(sc,p.segments.length);
+  if(!compact){
+    var t='<table class="pvt"><tr><th>Step</th><th>Target</th><th>Rate</th><th>Hold</th><th>Ends at</th></tr>';
+    sc.rows.forEach(function(r){
+      t+='<tr><td>'+escH(r.s.name)+'</td><td>'+r.s.targetTemp+'°</td>'
+        +'<td>'+(r.free?'Free cool':r.s.ratePerHour+'°/h')+'</td>'
+        +'<td>'+(r.s.holdMin>0?r.s.holdMin+'m':'–')+'</td>'
+        +'<td>'+(r.end===null?'–':fmt(r.end))+'</td></tr>';
+    });
+    d.insertAdjacentHTML('beforeend',t+'</table>');
+  }
+  d.appendChild(sm);
+  if(!compact){
+    var b=document.createElement('button');b.className='pvsel';b.textContent='Select for firing';
+    b.onclick=function(){
+      var sel=document.getElementById('pr');sel.value=idx;selPreview();
+      sel.scrollIntoView({behavior:'smooth',block:'center'});
+    };
+    d.appendChild(b);
+  }
+  return {el:d,draw:function(){drawSchedule(c,sc);}};
+}
+function togglePreview(idx,row){
+  var old=document.getElementById('pvopen');
+  if(old) old.parentNode.removeChild(old);
+  var rows=document.querySelectorAll('.profrow');
+  for(var i=0;i<rows.length;i++) rows[i].classList.remove('open');
+  if(openPv===idx){openPv=-1;return;}
+  openPv=idx;
+  var pv=buildPreview(allProfiles[idx],idx,false);
+  pv.el.id='pvopen';
+  row.classList.add('open');
+  row.parentNode.insertBefore(pv.el,row.nextSibling);
+  pv.draw();
+}
+function selPreview(){
+  var box=document.getElementById('prpv'),i=document.getElementById('pr').value;
+  box.innerHTML='';
+  var p=allProfiles[i];
+  if(!p||!p.segments||!p.segments.length) return;
+  var pv=buildPreview(p,i,true);
+  pv.el.style.margin='0';
+  box.appendChild(pv.el);
+  pv.draw();
 }
 
 function renderProfileLists(){
   var builtinEl=document.getElementById('builtinList');
   var customEl=document.getElementById('customList');
-  builtinEl.innerHTML=''; customEl.innerHTML='';
+  builtinEl.innerHTML=''; customEl.innerHTML=''; openPv=-1;
   var customCount=allProfiles.filter(function(p){return !p.builtin;}).length;
   allProfiles.forEach(function(p,i){
     var row=document.createElement('div');
@@ -459,6 +573,8 @@ function renderProfileLists(){
     row.innerHTML='<span class="profname">'+escH(p.name)+'</span>'
       +'<span class="profbadge">'+p.segments.length+' seg</span>';
     var canCopy=(customCount<5);
+    // Tap the row (not its buttons) to show the program (#111)
+    (function(idx,r){r.onclick=function(e){if(e.target.tagName!=='BUTTON')togglePreview(idx,r);};})(i,row);
     if(p.builtin){
       var qBtn=document.createElement('button');
       qBtn.className='profbtn profcopy'; qBtn.textContent='⊕ Copy';
