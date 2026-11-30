@@ -1,4 +1,5 @@
 // Moen Kiln – Arduino Uno R4 WiFi
+// 2026-11-30  Firing report covers the whole firing from the 10 min full log (#110)
 // 2026-11-30  Email: one-time EEPROM migration to Resend defaults (#108)
 // 2026-11-30  Keep PID integral across up-ramp/hold segment changes (#106)
 // 2026-08-24  Allow custom profile segments down to 20 C (#99)
@@ -92,7 +93,7 @@ uint16_t      logCount = 0;
 unsigned long firingStartMs  = 0;
 unsigned long lastLogMs      = 0;
 
-DataPoint     fullLogBuf[FULL_LOG_SIZE]; // fulllogg: 5 min, hele brenningen (RAM + EEPROM)
+DataPoint     fullLogBuf[FULL_LOG_SIZE]; // fulllogg: 10 min, hele brenningen (RAM + EEPROM)
 uint16_t      fullLogHead  = 0;
 uint16_t      fullLogCount = 0;
 unsigned long lastFullLogMs = 0;
@@ -345,8 +346,7 @@ void tickFreeCool() {
 
 void savePendingReport() {
   unsigned long totalSec = (firingStartMs > 0) ? (millis()-firingStartMs)/1000UL : 0;
-  uint16_t maxT = 0;
-  for (uint16_t i = 0; i < logCount; i++) if (logBuf[i].temp != 0xFFFF) maxT = max(maxT, logBuf[i].temp);
+  uint16_t maxT = (uint16_t)(peakTemp + 0.5f);
   uint8_t profIdx = 0;
   for (uint8_t i = 0; i < PROFILE_COUNT; i++) if (profile == &PROFILES[i]) profIdx = i;
 
@@ -358,13 +358,13 @@ void savePendingReport() {
   EEPROM.update(EEPROM_PENDING_SEC+3, (totalSec      ) & 0xFF);
   EEPROM.update(EEPROM_PENDING_MAXT+0, (maxT >> 8) & 0xFF);
   EEPROM.update(EEPROM_PENDING_MAXT+1, (maxT     ) & 0xFF);
-  EEPROM.update(EEPROM_PENDING_LCNT+0, (logCount >> 8) & 0xFF);
-  EEPROM.update(EEPROM_PENDING_LCNT+1, (logCount     ) & 0xFF);
+  EEPROM.update(EEPROM_PENDING_LCNT+0, (fullLogCount >> 8) & 0xFF);
+  EEPROM.update(EEPROM_PENDING_LCNT+1, (fullLogCount     ) & 0xFF);
 
-  // Skriv logg kronologisk
-  uint16_t start = (logCount == LOG_SIZE) ? logHead % LOG_SIZE : 0;
-  for (uint16_t i = 0; i < logCount; i++) {
-    DataPoint dp = logBuf[(start + i) % LOG_SIZE];
+  // Write the full log (whole firing, #110) in chronological order
+  uint16_t start = (fullLogCount == FULL_LOG_SIZE) ? fullLogHead % FULL_LOG_SIZE : 0;
+  for (uint16_t i = 0; i < fullLogCount; i++) {
+    DataPoint dp = fullLogBuf[(start + i) % FULL_LOG_SIZE];
     EEPROM.put(EEPROM_PENDING_LOG + (int)i * (int)sizeof(DataPoint), dp);
   }
 
@@ -374,17 +374,21 @@ void savePendingReport() {
 
 void loadAndSendPendingReport() {
   if (EEPROM.read(EEPROM_PENDING_FLAG) != 0x42) { Serial.println(F("Email: no pending report")); return; }
+  // A WiFi reconnect can happen mid-firing; wait until the kiln is idle.
+  if (kilnState == RAMPING || kilnState == HOLDING || kilnState == FREE_COOL) return;
 
   uint8_t profIdx = EEPROM.read(EEPROM_PENDING_PROF);
   uint16_t lcnt = ((uint16_t)EEPROM.read(EEPROM_PENDING_LCNT+0) << 8)
                 | (uint16_t)EEPROM.read(EEPROM_PENDING_LCNT+1);
+  uint16_t maxT = ((uint16_t)EEPROM.read(EEPROM_PENDING_MAXT+0) << 8)
+                | (uint16_t)EEPROM.read(EEPROM_PENDING_MAXT+1);
   unsigned long tsec = (unsigned long)EEPROM.read(EEPROM_PENDING_SEC+0) << 24
                      | (unsigned long)EEPROM.read(EEPROM_PENDING_SEC+1) << 16
                      | (unsigned long)EEPROM.read(EEPROM_PENDING_SEC+2) <<  8
                      | (unsigned long)EEPROM.read(EEPROM_PENDING_SEC+3);
 
-  // Sanity: ugyldig data fra tilfeldig EEPROM-innhold → slett og avbryt
-  if (profIdx >= PROFILE_COUNT || lcnt == 0 || lcnt > LOG_SIZE || tsec == 0 || tsec > 172800UL) {
+  // Sanity: ugyldig data (eller gammel 480-punkts rapport) → slett og avbryt
+  if (profIdx >= PROFILE_COUNT || lcnt == 0 || lcnt > FULL_LOG_SIZE || tsec == 0 || tsec > 172800UL) {
     Serial.println(F("Email: invalid EEPROM data, clearing flag"));
     EEPROM.update(EEPROM_PENDING_FLAG, 0);
     return;
@@ -392,16 +396,7 @@ void loadAndSendPendingReport() {
 
   Serial.println(F("Email: sending saved report from EEPROM..."));
   EEPROM.update(EEPROM_PENDING_FLAG, 0);  // slett flagg FØR sending
-
-  profile   = &PROFILES[profIdx];
-  logCount  = lcnt;
-  logHead   = lcnt;
-  for (uint16_t i = 0; i < lcnt; i++)
-    EEPROM.get(EEPROM_PENDING_LOG + (int)i * (int)sizeof(DataPoint), logBuf[i]);
-
-  firingStartMs = 0;
-  sendFiringReport(tsec);
-  profile = nullptr; logHead = 0; logCount = 0;
+  sendFiringReportFrom(&PROFILES[profIdx], tsec, maxT, true, lcnt);
 }
 
 void maybeSendReport() {

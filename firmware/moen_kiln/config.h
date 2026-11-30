@@ -21,8 +21,8 @@
 // ── Data-logg ─────────────────────────────────────────────────────────────────
 #define LOG_SIZE             480         // detaljlogg: RAM, siste 2 timer (15 sek)
 #define LOG_INTERVAL_MS      15000UL
-#define FULL_LOG_SIZE        144         // fulllogg: RAM + EEPROM, hele brenningen (5 min)
-#define FULL_LOG_INTERVAL_MS 300000UL
+#define FULL_LOG_SIZE        144         // fulllogg: RAM + EEPROM, hele brenningen (10 min; DataPoint.sec caps at ~18 t)
+#define FULL_LOG_INTERVAL_MS 600000UL    // MilnCloudLog holds the 1 min data (#110)
 // segIdx: bit 7 = relay-tilstand, bit 0-6 = segment-index
 struct DataPoint { uint16_t sec; uint16_t temp; uint16_t sp; uint8_t segIdx; uint8_t pid; };
 
@@ -93,8 +93,8 @@ struct Event { uint16_t sec; uint8_t type; uint16_t temp; };
 #define EEPROM_PENDING_PROF   293  // 1 byte : profilindeks
 #define EEPROM_PENDING_SEC    294  // 4 bytes: total brennetid i sekunder
 #define EEPROM_PENDING_MAXT   298  // 2 bytes: maks temperatur
-#define EEPROM_PENDING_LCNT   300  // 2 bytes: logCount
-#define EEPROM_PENDING_LOG    304  // 480 * 8 bytes = 3840 → slutter på 4144
+#define EEPROM_PENDING_LCNT   300  // 2 bytes: fullLogCount
+#define EEPROM_PENDING_LOG    304  // full log, 144 * 8 = 1152 bytes (region reserved to 4144)
 
 // Persistent fulllogg (5-min intervall, overlever strømbrudd)  0x44 = gyldig
 #define EEPROM_PLOG_FLAG  4144  // 1 byte

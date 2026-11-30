@@ -3,10 +3,18 @@
 #include "config.h"
 
 // Globals definert i moen_kiln.ino
-extern DataPoint      logBuf[];
-extern uint16_t       logHead;
-extern uint16_t       logCount;
+extern DataPoint      fullLogBuf[];
+extern uint16_t       fullLogHead;
+extern uint16_t       fullLogCount;
 extern const Profile* profile;
+extern float          peakTemp;
+
+// Where the report links for minute-resolution data. Override in config_secrets.h.
+#ifndef CLOUD_DASHBOARD_URL
+#define CLOUD_DASHBOARD_URL "https://milncloud.moenadvisory.no"
+#endif
+
+#define REPORT_ROW_INTERVAL_S 1800   // one table row per 30 min (+ segment starts)
 extern unsigned long  firingStartMs;
 extern float          currentTemp;
 
@@ -112,9 +120,28 @@ static void _stEsc(const char* s) {   // JSON-escape
   }
 }
 
+// ── Report data source ───────────────────────────────────────────────────────
+// The report covers the whole firing from the full log (#110): either the live
+// ring buffer in RAM, or the chronological copy saved to EEPROM when WiFi was
+// down at the end of the firing. Reading the saved copy straight from EEPROM
+// leaves the live buffers untouched.
+static bool     _rpFromEeprom = false;
+static uint16_t _rpCount      = 0;
+
+static DataPoint _rpPoint(uint16_t i) {
+  DataPoint dp;
+  if (_rpFromEeprom) {
+    EEPROM.get(EEPROM_PENDING_LOG + (int)i * (int)sizeof(DataPoint), dp);
+  } else {
+    uint16_t start = (fullLogCount == FULL_LOG_SIZE) ? fullLogHead % FULL_LOG_SIZE : 0;
+    dp = fullLogBuf[(start + i) % FULL_LOG_SIZE];
+  }
+  return dp;
+}
+
 // ── Generer hele e-post-body (kalles to ganger: telle + sende) ───────────────
 static void _genBody(const char* fromA, const char* toA, const char* ccA,
-                     unsigned long totalSec, uint16_t maxT) {
+                     const Profile* prof, unsigned long totalSec, uint16_t maxT) {
   char buf[32];
 
   // JSON wrapper
@@ -122,7 +149,7 @@ static void _genBody(const char* fromA, const char* toA, const char* ccA,
   _stS(",\"to\":[\"");  _stS(toA);   _stS("\"]");
   if (ccA[0]) { _stS(",\"cc\":[\""); _stS(ccA); _stS("\"]"); }
   _stS(",\"subject\":\"Firing complete");
-  if (profile) { _stS(" - "); _stS(profile->name); }
+  if (prof) { _stS(" - "); _stS(prof->name); }
   _stS("\",\"html\":\"");
 
   // HTML start
@@ -134,9 +161,9 @@ static void _genBody(const char* fromA, const char* toA, const char* ccA,
   // Sammendragstabell
   _stEsc("<table cellpadding='6' cellspacing='0' style='border-collapse:collapse;"
          "margin-bottom:18px'>");
-  if (profile) {
+  if (prof) {
     _stEsc("<tr><td style='color:#888;padding-right:24px'>Profile</td>"
-           "<td><b>"); _stEsc(profile->name); _stEsc("</b></td></tr>");
+           "<td><b>"); _stEsc(prof->name); _stEsc("</b></td></tr>");
   }
   snprintf(buf, sizeof(buf), "%dh %dm", (int)(totalSec/3600),(int)((totalSec%3600)/60));
   _stEsc("<tr><td style='color:#888'>Total time</td><td><b>"); _stEsc(buf); _stEsc("</b></td></tr>");
@@ -145,25 +172,28 @@ static void _genBody(const char* fromA, const char* toA, const char* ccA,
   _stEsc(" &deg;C</b></td></tr></table>");
 
   // Table-based bar chart (SVG is stripped by Gmail and unsupported in Outlook)
-  if (logCount >= 2) {
+  const uint16_t n = _rpCount;
+  if (n >= 2) {
     float yMax = 0, yMin = 9999;
-    for (int i = 0; i < logCount; i++) {
-      uint16_t idx = (logCount == LOG_SIZE) ? (uint16_t)((logHead+i)%LOG_SIZE) : (uint16_t)i;
-      if (logBuf[idx].temp > yMax) yMax = logBuf[idx].temp;
-      if (logBuf[idx].temp < yMin) yMin = logBuf[idx].temp;
+    for (uint16_t i = 0; i < n; i++) {
+      DataPoint dp = _rpPoint(i);
+      if (dp.temp == 0xFFFF) continue;   // TC error sentinel
+      if (dp.temp > yMax) yMax = dp.temp;
+      if (dp.temp < yMin) yMin = dp.temp;
     }
+    if (yMin > yMax) { yMin = 0; yMax = 100; }
     yMax += 30; yMin = (yMin > 30) ? yMin - 30 : 0;
     float yr = yMax - yMin;
 
-    const int N_BARS  = 30;
+    const int N_BARS  = (n < 30) ? n : 30;
     const int CHART_H = 100;
 
     _stEsc("<table cellpadding='0' cellspacing='1' bgcolor='#222' "
            "style='margin-bottom:18px' width='420'><tr>");
     for (int b = 0; b < N_BARS; b++) {
-      int pi  = b * (logCount - 1) / (N_BARS - 1);
-      int idx = (logCount == LOG_SIZE) ? (int)((logHead + pi) % LOG_SIZE) : pi;
-      int bh  = (yr > 0) ? (int)(((float)logBuf[idx].temp - yMin) / yr * CHART_H) : CHART_H / 2;
+      DataPoint dp = _rpPoint((uint16_t)((long)b * (n - 1) / (N_BARS - 1)));
+      int bh = (dp.temp == 0xFFFF) ? 1
+             : (yr > 0) ? (int)(((float)dp.temp - yMin) / yr * CHART_H) : CHART_H / 2;
       if (bh < 1)       bh = 1;
       if (bh > CHART_H) bh = CHART_H;
       int sh = CHART_H - bh;
@@ -182,8 +212,9 @@ static void _genBody(const char* fromA, const char* toA, const char* ccA,
     _stEsc("</tr></table>");
   }
 
-  // Temperaturlogg-tabell
-  if (logCount > 0) {
+  // Temperature table: one row per 30 min, plus the first point of each
+  // segment and the last point, so the whole firing fits on a phone screen.
+  if (n > 0) {
     _stEsc("<h2 style='color:#ff7700;margin:0 0 8px;font-size:1em'>Temperature log</h2>");
     _stEsc("<table cellpadding='5' cellspacing='0' style='border-collapse:collapse;"
            "width:100%;font-size:12px'>");
@@ -192,44 +223,56 @@ static void _genBody(const char* fromA, const char* toA, const char* ccA,
            "<th>Time</th>"
            "<th>Temp</th>"
            "<th>Target</th></tr>");
-    for (int i = 0; i < logCount; i++) {
-      uint16_t idx=(logCount==LOG_SIZE)?(uint16_t)((logHead+i)%LOG_SIZE):(uint16_t)i;
-      const DataPoint& dp = logBuf[idx];
-      const char* sn = (profile && (dp.segIdx & 0x7F) < profile->segCount)
-                       ? profile->segments[dp.segIdx & 0x7F].name : "?";
+    uint16_t rows = 0, lastRowSec = 0;
+    uint8_t  prevSeg = 0xFF;
+    for (uint16_t i = 0; i < n; i++) {
+      DataPoint dp = _rpPoint(i);
+      uint8_t seg = dp.segIdx & 0x7F;
+      bool show = (i == 0) || (i == n - 1) || (seg != prevSeg)
+               || (dp.sec - lastRowSec >= REPORT_ROW_INTERVAL_S);
+      prevSeg = seg;
+      if (!show) continue;
+      lastRowSec = dp.sec;
+      const char* sn = (prof && seg < prof->segCount) ? prof->segments[seg].name : "?";
       snprintf(buf, sizeof(buf), "%02d:%02d",
                (int)(dp.sec/3600), (int)((dp.sec%3600)/60));
-      _stEsc(i%2==0 ? "<tr style='background:#1e1e1e'>" : "<tr style='background:#242424'>");
+      _stEsc(rows++ % 2 == 0 ? "<tr style='background:#1e1e1e'>" : "<tr style='background:#242424'>");
       _stEsc("<td>"); _stEsc(sn); _stEsc("</td>");
       _stEsc("<td style='text-align:center;font-variant-numeric:tabular-nums'>");
       _stEsc(buf); _stEsc("</td>");
-      _stEsc("<td style='text-align:right'>"); _stN(dp.temp); _stEsc("&deg;C</td>");
+      _stEsc("<td style='text-align:right'>");
+      if (dp.temp == 0xFFFF) _stEsc("ERR"); else { _stN(dp.temp); _stEsc("&deg;C"); }
+      _stEsc("</td>");
       _stEsc("<td style='text-align:right'>"); _stN(dp.sp);   _stEsc("&deg;C</td>");
       _stEsc("</tr>");
     }
     _stEsc("</table>");
   }
 
+  _stEsc("<p style='color:#888;font-size:12px;margin:16px 0 0'>"
+         "Minute-by-minute data: <a style='color:#ff7700' href='" CLOUD_DASHBOARD_URL "'>"
+         "MilnCloudLog</a></p>");
+
   _stEsc("</div>");
   _stS("\"}");
 }
 
 // ── Rapport-generator ─────────────────────────────────────────────────────────
-void sendFiringReport(unsigned long overrideTotalSec = 0) {
+// fromEeprom: read the log from the saved pending report instead of RAM.
+void sendFiringReportFrom(const Profile* prof, unsigned long totalSec, uint16_t maxT,
+                          bool fromEeprom, uint16_t count) {
   char apiKey[50]={0}, toAddr[50]={0}, ccAddr[50]={0}, fromAddr[50]={0};
   loadEmailConfig(apiKey, toAddr, ccAddr, fromAddr);
   if (!apiKey[0] || !toAddr[0] || !fromAddr[0]) {
     Serial.println(F("Email: not configured")); return;
   }
 
-  unsigned long totalSec = (overrideTotalSec > 0) ? overrideTotalSec
-    : (firingStartMs > 0) ? (millis()-firingStartMs)/1000UL : 0;
-  uint16_t maxT = 0;
-  for (int i = 0; i < logCount; i++) maxT = max(maxT, logBuf[i].temp);
+  _rpFromEeprom = fromEeprom;
+  _rpCount      = count;
 
   // Pass 1: tell opp Content-Length uten å sende noe
   _stCount = true; _stBytes = 0;
-  _genBody(fromAddr, toAddr, ccAddr, totalSec, maxT);
+  _genBody(fromAddr, toAddr, ccAddr, prof, totalSec, maxT);
   unsigned long contentLen = _stBytes;
   Serial.print(F("Email: body ")); Serial.print(contentLen); Serial.println(F(" bytes"));
 
@@ -250,7 +293,7 @@ void sendFiringReport(unsigned long overrideTotalSec = 0) {
 
   // Pass 2: send body
   _stCount = false; _stCl = &client; _stBufN = 0;
-  _genBody(fromAddr, toAddr, ccAddr, totalSec, maxT);
+  _genBody(fromAddr, toAddr, ccAddr, prof, totalSec, maxT);
   _stFlush();
 
   // Les svar
@@ -270,4 +313,10 @@ void sendFiringReport(unsigned long overrideTotalSec = 0) {
   }
   client.stop();
   Serial.println(F("Email: done"));
+}
+
+// Report for the firing that just ended, from the live full log.
+void sendFiringReport() {
+  unsigned long totalSec = (firingStartMs > 0) ? (millis() - firingStartMs) / 1000UL : 0;
+  sendFiringReportFrom(profile, totalSec, (uint16_t)(peakTemp + 0.5f), false, fullLogCount);
 }
