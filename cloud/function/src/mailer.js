@@ -1,31 +1,30 @@
-const nodemailer = require('nodemailer');
+// Sends email through the Resend HTTP API. kirkejakten.no is the verified
+// sending domain on the Resend account.
+const DEFAULT_FROM = 'Moen Kiln <post@kirkejakten.no>';
 
-let transport;
+async function sendMail({ to, subject, html }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error('RESEND_API_KEY is not set');
 
-// Domeneshop's relay: STARTTLS on 587 (port 25 is blocked outbound on Azure).
-function getTransport() {
-  if (!transport) {
-    transport = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: false,
-      requireTLS: true,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 20000,
-    });
-  }
-  return transport;
-}
-
-function sendMail({ to, subject, html }) {
-  return getTransport().sendMail({
-    from: process.env.MAIL_FROM || 'Moen Kiln <app@moenadvisory.no>',
-    to,
-    subject,
-    html,
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: process.env.MAIL_FROM || DEFAULT_FROM,
+      to,
+      subject,
+      html,
+    }),
+    signal: AbortSignal.timeout(15000),
   });
+
+  if (!res.ok) {
+    throw new Error(`Resend ${res.status}: ${await res.text()}`);
+  }
+  return res.json();
 }
 
 module.exports = { sendMail };

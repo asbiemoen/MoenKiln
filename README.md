@@ -50,7 +50,7 @@ Copy `firmware/moen_kiln/config_secrets.h.example` to `firmware/moen_kiln/config
 
 #Using Resend.com to send e-mail. Create an account and add your API key below.
 #define DEFAULT_API_KEY    "re_your_resend_api_key"
-#define DEFAULT_EMAIL_FROM "kiln@yourdomain.com"
+#define DEFAULT_EMAIL_FROM "post@kirkejakten.no"
 #define DEFAULT_EMAIL_TO   "you@youremail.com"
 ```
 
